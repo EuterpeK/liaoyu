@@ -1,0 +1,51 @@
+# 服务器上已有反向代理（nginx/宝塔等占用 80/443）时使用本文件，替代 docker-compose.yml。
+# 与标准模式的差异：不启动 Caddy，server 发布到 127.0.0.1:8700，由宿主机代理反代。
+# 启动：cd deploy && docker compose -f docker-compose.host-proxy.yml up -d --build
+name: liaoyu
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: liaoyu
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 deploy/.env 设置 POSTGRES_PASSWORD}
+      POSTGRES_DB: liaoyu
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U liaoyu -d liaoyu"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  server:
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+    image: liaoyu-server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "8700"
+      DATABASE_URL: postgres://liaoyu:${POSTGRES_PASSWORD}@postgres:5432/liaoyu
+      PUBLIC_BASE_URL: https://${DOMAIN:?请设置 DOMAIN}
+      JWT_SECRET: ${JWT_SECRET:?请设置 JWT_SECRET}
+      FIELD_KEY: ${FIELD_KEY:?请设置 FIELD_KEY}
+      COOKIE_SECURE: "true"
+      ZPAY_PID: ${ZPAY_PID:?请设置 ZPAY_PID}
+      ZPAY_KEY: ${ZPAY_KEY:?请设置 ZPAY_KEY}
+      WX_APPID: ${WX_APPID:?请设置 WX_APPID}
+      WX_APPSECRET: ${WX_APPSECRET:?请设置 WX_APPSECRET}
+      TENCENT_SDKAPPID: ${TENCENT_SDKAPPID:?请设置 TENCENT_SDKAPPID}
+      TENCENT_SECRETKEY: ${TENCENT_SECRETKEY:?请设置 TENCENT_SECRETKEY}
+      IM_CALLBACK_TOKEN: ${IM_CALLBACK_TOKEN:?请设置 IM_CALLBACK_TOKEN}
+      TRTC_CALLBACK_KEY: ${TRTC_CALLBACK_KEY:?请设置 TRTC_CALLBACK_KEY}
+      CRISIS_HOTLINE: ${CRISIS_HOTLINE:-12356}
+    ports:
+      - "127.0.0.1:8700:8700" # 仅本机可达，宿主机代理转发到这里
+
+volumes:
+  pgdata:

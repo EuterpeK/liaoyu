@@ -89,6 +89,7 @@ chmod +x backup.sh && crontab -e          # 0 4 * * * /opt/liaoyu/deploy/backup.
 ```
 
 - 升级：`git pull && docker compose up -d --build server`（启动时自动执行数据库迁移）。
+- 服务器 80/443 已被其他反向代理（nginx/宝塔等）占用时，改用 host-proxy 模式：`docker compose -f docker-compose.host-proxy.yml up -d --build`（不启动 Caddy，server 仅发布到 `127.0.0.1:8700`，由宿主机代理配置 `liaoyu.euterpek.top` → `127.0.0.1:8700` 的 HTTPS 反代）。
 - 小程序后台把 `https://$DOMAIN` 加入 request 合法域名；ZPAY 后台无需配置回调地址（随下单参数传递）。
 - 恢复演练（每月一次）：
 
