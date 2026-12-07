@@ -9,7 +9,9 @@
     "check": "biome check . && pnpm -r typecheck && pnpm -r test",
     "fix": "biome check --write .",
     "db:up": "docker compose -f deploy/docker-compose.dev.yml up -d --wait",
-    "db:down": "docker compose -f deploy/docker-compose.dev.yml down"
+    "db:down": "docker compose -f deploy/docker-compose.dev.yml down",
+    "testenv:up": "docker compose -f deploy/docker-compose.test.yml up -d --build --wait",
+    "testenv:down": "docker compose -f deploy/docker-compose.test.yml down"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.3"

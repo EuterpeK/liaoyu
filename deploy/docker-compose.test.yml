@@ -1,0 +1,44 @@
+# 测试环境：与生产（docker-compose.yml）、开发数据库（docker-compose.dev.yml）完全隔离，可同时启动。
+# 依赖 ZPAY/WX/腾讯 IM 等凭证一律不配置，服务端自动进入 MOCK 模式。
+# 访问入口：http://localhost:8800（管理台 /admin/，接口 /api）。
+name: liaoyu-test
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: liaoyu
+      POSTGRES_PASSWORD: liaoyu-test
+      POSTGRES_DB: liaoyu
+    volumes:
+      - test_pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro # 创建 liaoyu_test 库，供服务端测试用
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U liaoyu -d liaoyu"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  server:
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+    image: liaoyu-server-test
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development # 非 production 才允许 MOCK，且挂载 /api/openapi.json
+      PORT: "8700"
+      DATABASE_URL: postgres://liaoyu:liaoyu-test@postgres:5432/liaoyu
+      PUBLIC_BASE_URL: http://localhost:8800
+      JWT_SECRET: test-jwt-secret-liaoyu-test-env-only
+      FIELD_KEY: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
+      COOKIE_SECURE: "false"
+      CRISIS_HOTLINE: "12356"
+    ports:
+      - "8800:8700"
+
+volumes:
+  test_pgdata:

@@ -1,10 +1,18 @@
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import { loadConfig } from '../config.ts';
-import { createDb } from '../db/client.ts';
-import { runMigrations } from '../db/migrate.ts';
-import { appointments, orders, packages, schedules, serviceRelations, teacherProfiles, users } from '../db/schema.ts';
-import { encryptField } from '../lib/crypto.ts';
+import { loadConfig } from '../src/config.ts';
+import { createDb } from '../src/db/client.ts';
+import { runMigrations } from '../src/db/migrate.ts';
+import {
+  appointments,
+  orders,
+  packages,
+  schedules,
+  serviceRelations,
+  teacherProfiles,
+  users,
+} from '../src/db/schema.ts';
+import { encryptField } from '../src/lib/crypto.ts';
 
 /** 与 providers/wechat.ts 的 MOCK 逻辑保持一致：不同 code 得到不同用户 */
 function mockOpenid(code: string): string {

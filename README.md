@@ -45,7 +45,35 @@ pnpm check    # Biome + tsc + Vitest（需先 pnpm db:up）
 - `apps/miniprogram/`：微信原生小程序端（学员/老师双角色），用开发者工具指向该目录打开；接口走 `apps/server`（开发环境勾选「不校验合法域名」直连 `http://localhost:8700`）
 - `apps/server/src/domain/*`：纯函数（分段改写等），不碰数据库
 - `apps/server/src/jobs/*`：pg-boss 定时任务
-- `deploy/`：开发与生产的 Docker Compose、Caddy、备份脚本
+- `deploy/`：开发/测试/生产的 Docker Compose、Caddy、备份脚本
+
+## 环境隔离
+
+三套环境完全独立，可同时启动：
+
+| 环境 | Compose 文件              | 项目名        | 端口             | 数据卷                    |
+| ---- | ------------------------- | ------------- | ---------------- | ------------------------- |
+| 开发 | `docker-compose.dev.yml`  | `liaoyu-dev`  | PostgreSQL 54329 | `liaoyu-dev_pgdata`       |
+| 测试 | `docker-compose.test.yml` | `liaoyu-test` | 服务 8800        | `liaoyu-test_test_pgdata` |
+| 生产 | `docker-compose.yml`      | `liaoyu`      | 80/443（Caddy）  | `liaoyu_pgdata` 等        |
+
+生产镜像的隔离由构建保证：`.dockerignore` 排除 `**/*.test.ts`、`apps/server/tests/`、`docs/`；Dockerfile 只复制 `apps/server/src` 并以 `--prod` 安装依赖（vitest 等测试依赖不进镜像）；种子数据脚本位于 `apps/server/tests/seed-dev.ts`，不在镜像内；生产 postgres 不挂载 `initdb`（无 `liaoyu_test` 库）。运行时隔离由配置校验兜底：`NODE_ENV=production` 时必须配置真实 ZPAY/微信/腾讯凭证，MOCK 分支与 `/api/openapi.json` 均不可达。
+
+## 测试环境
+
+用于在任意机器（含生产服务器）上跑一套带 MOCK 的完整服务，不影响生产：
+
+```bash
+pnpm testenv:up                             # 启动：服务 http://localhost:8800，MOCK 支付/登录/IM
+pnpm -F @liaoyu/server seed                 # 灌入演示数据（仅在开发/测试库执行）
+docker compose -f deploy/docker-compose.test.yml exec server \
+  node src/scripts/create-admin.ts boss 'password-123456' super
+curl -s http://localhost:8800/api/health    # {"ok":true}
+pnpm testenv:down                           # 停止并移除（加 -v 连数据卷一起删）
+```
+
+- 测试栈不配置任何真实凭证：支付走 `/api/pay/mock` 收银台、微信登录返回 mock openid、IM/TRTC 的 `userSig` 为 `mock`。
+- 单元/集成测试（vitest）默认连开发库的 `liaoyu_test` 库，与测试栈无关；`pnpm check` 前仍需 `pnpm db:up`。
 
 ## 生产部署（腾讯云轻量服务器）
 
